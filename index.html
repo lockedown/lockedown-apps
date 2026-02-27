@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hosted Apps Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .app-tile {
+            transition: all 0.3s ease;
+            transform: translateY(0);
+        }
+        .app-tile:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <header class="bg-white shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <h1 class="text-3xl font-bold text-gray-900">Lockedown Apps Dashboard</h1>
+            <p class="text-gray-600 mt-2">Quick access to all my hosted applications</p>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div id="loading" class="flex justify-center items-center py-12">
+            <div class="loading-spinner"></div>
+        </div>
+        
+        <div id="error-message" class="hidden bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+            <p class="text-red-800"></p>
+        </div>
+
+        <div id="apps-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 hidden">
+            <!-- App tiles will be dynamically inserted here -->
+        </div>
+    </main>
+
+    <footer class="bg-white border-t border-gray-200 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <p class="text-center text-gray-500 text-sm">Dashboard powered by your apps.txt file</p>
+        </div>
+    </footer>
+
+    <script>
+        async function loadApps() {
+            const loadingEl = document.getElementById('loading');
+            const gridEl = document.getElementById('apps-grid');
+            const errorEl = document.getElementById('error-message');
+            const errorTextEl = errorEl.querySelector('p');
+
+            try {
+                const response = await fetch('apps.txt');
+                
+                if (!response.ok) {
+                    throw new Error(`Failed to load apps.txt: ${response.status} ${response.statusText}`);
+                }
+
+                const text = await response.text();
+                const lines = text.trim().split('\n').filter(line => line.trim());
+                
+                if (lines.length === 0) {
+                    throw new Error('No apps found in apps.txt file');
+                }
+
+                const apps = lines.map(line => {
+                    const parts = line.split('|');
+                    if (parts.length !== 2) {
+                        console.warn(`Invalid line format: ${line}`);
+                        return null;
+                    }
+                    return {
+                        url: parts[0].trim(),
+                        name: parts[1].trim()
+                    };
+                }).filter(app => app !== null);
+
+                if (apps.length === 0) {
+                    throw new Error('No valid app entries found in apps.txt');
+                }
+
+                renderApps(apps);
+                
+                loadingEl.classList.add('hidden');
+                gridEl.classList.remove('hidden');
+
+            } catch (error) {
+                console.error('Error loading apps:', error);
+                loadingEl.classList.add('hidden');
+                errorTextEl.textContent = error.message;
+                errorEl.classList.remove('hidden');
+            }
+        }
+
+        function renderApps(apps) {
+            const gridEl = document.getElementById('apps-grid');
+            
+            apps.forEach(app => {
+                const tile = document.createElement('a');
+                tile.href = app.url;
+                tile.target = '_blank';
+                tile.rel = 'noopener noreferrer';
+                tile.className = 'app-tile bg-white rounded-lg shadow-md hover:shadow-lg p-6 block border border-gray-200 hover:border-blue-300';
+                
+                tile.innerHTML = `
+                    <div class="flex flex-col items-center text-center">
+                        <div class="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center mb-4">
+                            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-semibold text-gray-900 mb-2">${app.name}</h3>
+                        <p class="text-sm text-gray-500 truncate w-full">${app.url}</p>
+                    </div>
+                `;
+                
+                gridEl.appendChild(tile);
+            });
+        }
+
+        // Load apps when page loads
+        document.addEventListener('DOMContentLoaded', loadApps);
+    </script>
+</body>
+</html>
